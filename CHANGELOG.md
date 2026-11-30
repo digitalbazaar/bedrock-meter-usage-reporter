@@ -1,5 +1,11 @@
 # bedrock-meter-usage-reporter ChangeLog
 
+## 10.3.6 - 2026-mm-dd
+
+### Fixed
+- Fix cache flush scheduling so `flush()` will run within the configured
+  timeout if no previous `flush()` has been scheduled.
+
 ## 10.3.5 - 2026-11-02
 
 ### Fixed
