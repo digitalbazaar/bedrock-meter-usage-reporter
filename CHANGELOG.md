@@ -5,6 +5,7 @@
 ### Fixed
 - Fix cache flush scheduling so `flush()` will run within the configured
   timeout if no previous `flush()` has been scheduled.
+- Fix meter limit change detection and initialization of meter usage.
 
 ## 10.3.5 - 2026-11-02
 
