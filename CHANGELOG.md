@@ -1,6 +1,6 @@
 # bedrock-meter-usage-reporter ChangeLog
 
-## 10.3.6 - 2026-mm-dd
+## 10.3.6 - 2026-11-30
 
 ### Fixed
 - Fix cache flush scheduling so `flush()` will run within the configured
