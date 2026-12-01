@@ -469,6 +469,7 @@ describe('meters.hasAvailable()', () => {
       operations: 80,
       storage: 50
     };
+    let denied;
     let res;
     let err;
     try {
@@ -476,6 +477,11 @@ describe('meters.hasAvailable()', () => {
         id: meterId,
         serviceType: 'webkms',
         resources
+      });
+      denied = await meters.hasAvailable({
+        id: meterId,
+        serviceType: 'webkms',
+        resources: {storage: 141}
       });
     } catch(e) {
       err = e;
@@ -509,6 +515,8 @@ describe('meters.hasAvailable()', () => {
     should.exist(res.hasAvailable);
     res.hasAvailable.should.be.a('boolean');
     res.hasAvailable.should.equal(true);
+    should.exist(denied);
+    denied.hasAvailable.should.equal(false);
   });
   it('checks usage and backfills controller and limits', async () => {
     const {id: controller, keys} = getAppIdentity();
