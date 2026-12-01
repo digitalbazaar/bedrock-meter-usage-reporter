@@ -50,6 +50,63 @@ describe('meters.upsert()', () => {
     should.not.exist(err);
     res.meter.id.should.equal(`${meterService}/${data.meter.id}`);
   });
+  it('should replace limits only when supplied', async () => {
+    const {id: controller, keys} = getAppIdentity();
+    const invocationSigner = keys.capabilityInvocationKey.signer();
+
+    const meter = {
+      controller,
+      product: {
+        // mock ID for webkms service product
+        id: 'urn:uuid:80a82316-e8c2-11eb-9570-10bf48838a41'
+      }
+    };
+    const {data} = await createMeter({meter, invocationSigner});
+    const id = `${meterService}/${data.meter.id}`;
+    const serviceType = 'webkms';
+
+    await meters.upsert({id, serviceType});
+    const collection = database.collections['meter-usage-reporter-meter'];
+    const {meter: registered} = await collection.findOne({'meter.id': id});
+    registered.limits.should.have.keys(['operations', 'storage']);
+    registered.limits.operations.should.equal(-1);
+    registered.limits.storage.should.equal(-1);
+
+    const limits = {
+      operations: 180,
+      storage: 150,
+      attenuations: {webkms: {kmsModules: ['test-kms']}}
+    };
+    await meters.upsert({id, serviceType, limits});
+    await meters.upsert({id, serviceType});
+    const {meter: restricted} = await meters.get({id});
+    restricted.limits.operations.should.equal(180);
+    restricted.limits.storage.should.equal(150);
+    const {kmsModules} = restricted.limits.attenuations.webkms;
+    kmsModules.length.should.equal(1);
+    kmsModules[0].should.equal('test-kms');
+
+    const updatedLimits = {operations: 180, storage: 150};
+    let res;
+    let err;
+    try {
+      res = await meters.upsert({
+        id,
+        serviceType,
+        limits: updatedLimits
+      });
+    } catch(e) {
+      err = e;
+    }
+    should.exist(res);
+    should.not.exist(err);
+    res.meter.id.should.equal(id);
+
+    const {meter: updated} = await meters.get({id});
+    updated.limits.should.have.keys(['operations', 'storage']);
+    updated.limits.operations.should.equal(180);
+    updated.limits.storage.should.equal(150);
+  });
   it('should throw error if "AGGREGATORS" does not contain given "serviceType"',
     async () => {
       const {id: controller, keys} = getAppIdentity();
@@ -220,7 +277,11 @@ describe('meters.hasAvailable()', () => {
           id: data.meter.id,
           controller: data.meter.controller,
           disabled: false,
-          limits: {operations: 180, storage: 150},
+          limits: {
+            operations: 180,
+            storage: 150,
+            attenuations: {webkms: {kmsModules: ['test-kms']}}
+          },
           usage: {operations: 0, storage: 0},
           serviceId: zcapClient.id
         }
@@ -254,9 +315,19 @@ describe('meters.hasAvailable()', () => {
     const {limits, usage} = res.meter;
     should.exist(limits);
     limits.should.be.an('object');
-    limits.should.have.keys(['storage', 'operations']);
+    limits.should.have.keys(['storage', 'operations', 'attenuations']);
     limits.operations.should.equal(180);
     limits.storage.should.equal(150);
+    const {kmsModules} = limits.attenuations.webkms;
+    kmsModules.length.should.equal(1);
+    kmsModules[0].should.equal('test-kms');
+    const {meter: {limits: storedLimits}} = await meters.get({id: meterId});
+    storedLimits.should.have.keys(['storage', 'operations', 'attenuations']);
+    storedLimits.operations.should.equal(180);
+    storedLimits.storage.should.equal(150);
+    const {kmsModules: storedKmsModules} = storedLimits.attenuations.webkms;
+    storedKmsModules.length.should.equal(1);
+    storedKmsModules[0].should.equal('test-kms');
     should.exist(usage);
     usage.should.be.an('object');
     usage.should.have.keys(['storage', 'operations', 'available']);
