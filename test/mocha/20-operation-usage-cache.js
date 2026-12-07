@@ -18,15 +18,15 @@ describe('OperationUsageCache', () => {
     const op1 = 200;
     const op2 = 400;
 
-    operationUsageCache.use({id: id1, operations: op1});
-    operationUsageCache.use({id: id2, operations: op2});
+    operationUsageCache.use({id: id1, compute: op1});
+    operationUsageCache.use({id: id2, compute: op2});
 
     operationUsageCache.usageMap.size.should.equal(2);
     operationUsageCache.usageMap.get(id1).should.eql({
-      operations: op1, storage: 0
+      compute: op1, storage: 0
     });
     operationUsageCache.usageMap.get(id2).should.eql({
-      operations: op2, storage: 0
+      compute: op2, storage: 0
     });
   });
   it('should insert storage usage records into usageMap', async () => {
@@ -45,10 +45,10 @@ describe('OperationUsageCache', () => {
 
     operationUsageCache.usageMap.size.should.equal(2);
     operationUsageCache.usageMap.get(id1).should.eql({
-      operations: 0, storage: s1
+      compute: 0, storage: s1
     });
     operationUsageCache.usageMap.get(id2).should.eql({
-      operations: 0, storage: s2
+      compute: 0, storage: s2
     });
   });
   it('should update operation usage if the id already exists in usageMap',
@@ -56,18 +56,18 @@ describe('OperationUsageCache', () => {
       const operationUsageCache = new OperationUsageCache();
       const id = 'test';
       const op1 = 200;
-      operationUsageCache.use({id, operations: op1});
+      operationUsageCache.use({id, compute: op1});
 
       operationUsageCache.usageMap.size.should.equal(1);
       operationUsageCache.usageMap.get(id).should.eql({
-        operations: op1, storage: 0});
+        compute: op1, storage: 0});
 
       const op2 = 1000;
       const storage = 100;
-      operationUsageCache.use({id, operations: op2, storage});
+      operationUsageCache.use({id, compute: op2, storage});
       operationUsageCache.usageMap.size.should.equal(1);
       operationUsageCache.usageMap.get(id).should.eql({
-        operations: op1 + op2, storage
+        compute: op1 + op2, storage
       });
     });
   it('should flush the usageMap when "usageMap.size" equals maxSize',
@@ -84,13 +84,13 @@ describe('OperationUsageCache', () => {
       const op2 = 987;
       const s1 = 123;
       const s2 = 345;
-      operationUsageCache.use({id: id1, operations: op1});
-      operationUsageCache.use({id: id2, operations: 0, storage: s1});
-      operationUsageCache.use({id: id3, operations: op2, storage: s2});
+      operationUsageCache.use({id: id1, compute: op1});
+      operationUsageCache.use({id: id2, compute: 0, storage: s1});
+      operationUsageCache.use({id: id3, compute: op2, storage: s2});
 
       operationUsageCache.usageMap.size.should.equal(1);
       operationUsageCache.usageMap.get(id3).should.eql({
-        operations: op2, storage: s2
+        compute: op2, storage: s2
       });
     });
 });
