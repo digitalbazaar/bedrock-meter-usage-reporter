@@ -68,25 +68,25 @@ describe('meters.upsert()', () => {
     await meters.upsert({id, serviceType});
     const collection = database.collections['meter-usage-reporter-meter'];
     const {meter: registered} = await collection.findOne({'meter.id': id});
-    registered.limits.should.have.keys(['operations', 'storage']);
-    registered.limits.operations.should.equal(-1);
+    registered.limits.should.have.keys(['compute', 'storage']);
+    registered.limits.compute.should.equal(-1);
     registered.limits.storage.should.equal(-1);
 
     const limits = {
-      operations: 180,
+      compute: 180,
       storage: 150,
       attenuations: {webkms: {kmsModules: ['test-kms']}}
     };
     await meters.upsert({id, serviceType, limits});
     await meters.upsert({id, serviceType});
     const {meter: restricted} = await meters.get({id});
-    restricted.limits.operations.should.equal(180);
+    restricted.limits.compute.should.equal(180);
     restricted.limits.storage.should.equal(150);
     const {kmsModules} = restricted.limits.attenuations.webkms;
     kmsModules.length.should.equal(1);
     kmsModules[0].should.equal('test-kms');
 
-    const updatedLimits = {operations: 180, storage: 150};
+    const updatedLimits = {compute: 180, storage: 150};
     let res;
     let err;
     try {
@@ -103,8 +103,8 @@ describe('meters.upsert()', () => {
     res.meter.id.should.equal(id);
 
     const {meter: updated} = await meters.get({id});
-    updated.limits.should.have.keys(['operations', 'storage']);
-    updated.limits.operations.should.equal(180);
+    updated.limits.should.have.keys(['compute', 'storage']);
+    updated.limits.compute.should.equal(180);
     updated.limits.storage.should.equal(150);
   });
   it('should throw error if "AGGREGATORS" does not contain given "serviceType"',
@@ -220,8 +220,8 @@ describe('meters.get()', () => {
     res.meter.serviceType.should.equal('edv');
     should.exist(res.meter.unreported);
     res.meter.unreported.should.be.an('object');
-    res.meter.unreported.should.have.key('operations');
-    res.meter.unreported.operations.should.equal(0);
+    res.meter.unreported.should.have.key('compute');
+    res.meter.unreported.compute.should.equal(0);
   });
   it('should throw error when getting meter record that is not in database',
     async () => {
@@ -278,11 +278,11 @@ describe('meters.hasAvailable()', () => {
           controller: data.meter.controller,
           disabled: false,
           limits: {
-            operations: 180,
+            compute: 180,
             storage: 150,
             attenuations: {webkms: {kmsModules: ['test-kms']}}
           },
-          usage: {operations: 0, storage: 0},
+          usage: {compute: 0, storage: 0},
           serviceId: zcapClient.id
         }
       };
@@ -290,7 +290,7 @@ describe('meters.hasAvailable()', () => {
 
     // resources to check against what's available
     const resources = {
-      operations: 80,
+      compute: 80,
       storage: 50
     };
     let res;
@@ -315,27 +315,27 @@ describe('meters.hasAvailable()', () => {
     const {limits, usage} = res.meter;
     should.exist(limits);
     limits.should.be.an('object');
-    limits.should.have.keys(['storage', 'operations', 'attenuations']);
-    limits.operations.should.equal(180);
+    limits.should.have.keys(['storage', 'compute', 'attenuations']);
+    limits.compute.should.equal(180);
     limits.storage.should.equal(150);
     const {kmsModules} = limits.attenuations.webkms;
     kmsModules.length.should.equal(1);
     kmsModules[0].should.equal('test-kms');
     const {meter: {limits: storedLimits}} = await meters.get({id: meterId});
-    storedLimits.should.have.keys(['storage', 'operations', 'attenuations']);
-    storedLimits.operations.should.equal(180);
+    storedLimits.should.have.keys(['storage', 'compute', 'attenuations']);
+    storedLimits.compute.should.equal(180);
     storedLimits.storage.should.equal(150);
     const {kmsModules: storedKmsModules} = storedLimits.attenuations.webkms;
     storedKmsModules.length.should.equal(1);
     storedKmsModules[0].should.equal('test-kms');
     should.exist(usage);
     usage.should.be.an('object');
-    usage.should.have.keys(['storage', 'operations', 'available']);
-    usage.operations.should.equal(0);
+    usage.should.have.keys(['storage', 'compute', 'available']);
+    usage.compute.should.equal(0);
     usage.storage.should.equal(0);
     usage.available.should.be.an('object');
-    usage.available.should.have.keys(['storage', 'operations']);
-    usage.available.operations.should.equal(180);
+    usage.available.should.have.keys(['storage', 'compute']);
+    usage.available.compute.should.equal(180);
     usage.available.storage.should.equal(150);
     should.exist(res.hasAvailable);
     res.hasAvailable.should.be.a('boolean');
@@ -351,7 +351,7 @@ describe('meters.hasAvailable()', () => {
         // mock ID for webkms service product
         id: 'urn:uuid:80a82316-e8c2-11eb-9570-10bf48838a41'
       },
-      limits: {operations: 180, storage: 150}
+      limits: {compute: 180, storage: 150}
     };
     const {data} = await createMeter({meter, invocationSigner});
     // insert meter
@@ -359,11 +359,11 @@ describe('meters.hasAvailable()', () => {
       id: `${meterService}/${data.meter.id}`,
       controller,
       serviceType: 'webkms',
-      limits: {operations: 180, storage: 150}
+      limits: {compute: 180, storage: 150}
     });
     // add usage
     const operationUsageCache = new OperationUsageCache();
-    operationUsageCache.use({id: meterId, operations: 20, storage: 10});
+    operationUsageCache.use({id: meterId, compute: 20, storage: 10});
     await operationUsageCache.flush();
 
     // stub response from server using limits for meter
@@ -376,8 +376,8 @@ describe('meters.hasAvailable()', () => {
           id: data.meter.id,
           controller: data.meter.controller,
           disabled: false,
-          limits: {operations: 180, storage: 150},
-          usage: {operations: 0, storage: 0},
+          limits: {compute: 180, storage: 150},
+          usage: {compute: 0, storage: 0},
           serviceId: zcapClient.id
         }
       };
@@ -385,7 +385,7 @@ describe('meters.hasAvailable()', () => {
 
     // resources to check against what's available
     const resources = {
-      operations: 80,
+      compute: 80,
       storage: 50
     };
     let res;
@@ -412,17 +412,17 @@ describe('meters.hasAvailable()', () => {
     const {limits, usage} = res.meter;
     should.exist(limits);
     limits.should.be.an('object');
-    limits.should.have.keys(['storage', 'operations']);
-    limits.operations.should.equal(180);
+    limits.should.have.keys(['storage', 'compute']);
+    limits.compute.should.equal(180);
     limits.storage.should.equal(150);
     should.exist(usage);
     usage.should.be.an('object');
-    usage.should.have.keys(['storage', 'operations', 'available']);
-    usage.operations.should.equal(20);
+    usage.should.have.keys(['storage', 'compute', 'available']);
+    usage.compute.should.equal(20);
     usage.storage.should.equal(10);
     usage.available.should.be.an('object');
-    usage.available.should.have.keys(['storage', 'operations']);
-    usage.available.operations.should.equal(160);
+    usage.available.should.have.keys(['storage', 'compute']);
+    usage.available.compute.should.equal(160);
     usage.available.storage.should.equal(140);
     should.exist(res.hasAvailable);
     res.hasAvailable.should.be.a('boolean');
@@ -438,7 +438,7 @@ describe('meters.hasAvailable()', () => {
         // mock ID for webkms service product
         id: 'urn:uuid:80a82316-e8c2-11eb-9570-10bf48838a41'
       },
-      limits: {operations: -1, storage: -1}
+      limits: {compute: -1, storage: -1}
     };
     const {data} = await createMeter({meter, invocationSigner});
     // insert meter
@@ -457,8 +457,8 @@ describe('meters.hasAvailable()', () => {
           id: data.meter.id,
           controller: data.meter.controller,
           disabled: false,
-          limits: {operations: 180, storage: 150},
-          usage: {operations: 20, storage: 10},
+          limits: {compute: 180, storage: 150},
+          usage: {compute: 20, storage: 10},
           serviceId: zcapClient.id
         }
       };
@@ -466,7 +466,7 @@ describe('meters.hasAvailable()', () => {
 
     // resources to check against what's available
     const resources = {
-      operations: 80,
+      compute: 80,
       storage: 50
     };
     let res;
@@ -493,18 +493,18 @@ describe('meters.hasAvailable()', () => {
     const {limits, usage} = res.meter;
     should.exist(limits);
     limits.should.be.an('object');
-    limits.should.have.keys(['storage', 'operations']);
-    limits.operations.should.equal(180);
+    limits.should.have.keys(['storage', 'compute']);
+    limits.compute.should.equal(180);
     limits.storage.should.equal(150);
     should.exist(usage);
     usage.should.be.an('object');
-    usage.should.have.keys(['storage', 'operations', 'available']);
+    usage.should.have.keys(['storage', 'compute', 'available']);
     // no usage recorded yet
-    usage.operations.should.equal(0);
+    usage.compute.should.equal(0);
     usage.storage.should.equal(0);
     usage.available.should.be.an('object');
-    usage.available.should.have.keys(['storage', 'operations']);
-    usage.available.operations.should.equal(180);
+    usage.available.should.have.keys(['storage', 'compute']);
+    usage.available.compute.should.equal(180);
     usage.available.storage.should.equal(150);
     should.exist(res.hasAvailable);
     res.hasAvailable.should.be.a('boolean');
@@ -520,7 +520,7 @@ describe('meters.hasAvailable()', () => {
         // mock ID for webkms service product
         id: 'urn:uuid:80a82316-e8c2-11eb-9570-10bf48838a41'
       },
-      limits: {operations: -1, storage: -1}
+      limits: {compute: -1, storage: -1}
     };
     const {data} = await createMeter({meter, invocationSigner});
     // insert meter
@@ -528,7 +528,7 @@ describe('meters.hasAvailable()', () => {
       id: `${meterService}/${data.meter.id}`,
       controller,
       serviceType: 'webkms',
-      limits: {operations: -1, storage: -1}
+      limits: {compute: -1, storage: -1}
     });
 
     // stub response from server using limits for meter
@@ -541,8 +541,8 @@ describe('meters.hasAvailable()', () => {
           id: data.meter.id,
           controller: data.meter.controller,
           disabled: false,
-          limits: {operations: 180, storage: 150},
-          usage: {operations: 20, storage: 10},
+          limits: {compute: 180, storage: 150},
+          usage: {compute: 20, storage: 10},
           serviceId: zcapClient.id
         }
       };
@@ -551,7 +551,7 @@ describe('meters.hasAvailable()', () => {
     try {
       // resources to check against what's available
       const resources = {
-        operations: 80,
+        compute: 80,
         storage: 50
       };
       let res;
@@ -575,17 +575,17 @@ describe('meters.hasAvailable()', () => {
       const {limits, usage} = res.meter;
       should.exist(limits);
       limits.should.be.an('object');
-      limits.should.have.keys(['storage', 'operations']);
-      limits.operations.should.equal(180);
+      limits.should.have.keys(['storage', 'compute']);
+      limits.compute.should.equal(180);
       limits.storage.should.equal(150);
       should.exist(usage);
       usage.should.be.an('object');
-      usage.should.have.keys(['storage', 'operations', 'available']);
-      usage.operations.should.equal(0);
+      usage.should.have.keys(['storage', 'compute', 'available']);
+      usage.compute.should.equal(0);
       usage.storage.should.equal(0);
       usage.available.should.be.an('object');
-      usage.available.should.have.keys(['storage', 'operations']);
-      usage.available.operations.should.equal(180);
+      usage.available.should.have.keys(['storage', 'compute']);
+      usage.available.compute.should.equal(180);
       usage.available.storage.should.equal(150);
       should.exist(res.hasAvailable);
       res.hasAvailable.should.be.a('boolean');
@@ -597,7 +597,7 @@ describe('meters.hasAvailable()', () => {
       // resources to check against what's available
       {
         const resources = {
-          operations: 80,
+          compute: 80,
           storage: 50
         };
         let res;
@@ -622,18 +622,18 @@ describe('meters.hasAvailable()', () => {
         const {limits, usage} = res.meter;
         should.exist(limits);
         limits.should.be.an('object');
-        limits.should.have.keys(['storage', 'operations']);
-        limits.operations.should.equal(180);
+        limits.should.have.keys(['storage', 'compute']);
+        limits.compute.should.equal(180);
         limits.storage.should.equal(150);
         should.exist(usage);
         usage.should.be.an('object');
-        usage.should.have.keys(['storage', 'operations', 'available']);
+        usage.should.have.keys(['storage', 'compute', 'available']);
         // no usage recorded yet
-        usage.operations.should.equal(0);
+        usage.compute.should.equal(0);
         usage.storage.should.equal(0);
         usage.available.should.be.an('object');
-        usage.available.should.have.keys(['storage', 'operations']);
-        usage.available.operations.should.equal(180);
+        usage.available.should.have.keys(['storage', 'compute']);
+        usage.available.compute.should.equal(180);
         usage.available.storage.should.equal(150);
         should.exist(res.hasAvailable);
         res.hasAvailable.should.be.a('boolean');
@@ -659,7 +659,7 @@ describe('meters.hasAvailable()', () => {
       const id = `${meterService}/${data.meter.id}`;
       const serviceType = 'webkms';
       await meters.upsert({
-        id, controller, serviceType, limits: {operations: 180, storage: 150}
+        id, controller, serviceType, limits: {compute: 180, storage: 150}
       });
       const collection = database.collections['meter-usage-reporter-meter'];
       await collection.updateOne({'meter.id': id}, {
@@ -688,8 +688,8 @@ describe('meters.hasAvailable()', () => {
         resolveRead({
           data: {
             controller,
-            limits: {operations: 180, storage: 160},
-            usage: {operations: 0, storage: 10},
+            limits: {compute: 180, storage: 160},
+            usage: {compute: 0, storage: 10},
             serviceId: zcapClient.id
           }
         });
@@ -729,7 +729,7 @@ describe('meters.hasAvailable()', () => {
       // resources to check against what's available
       const resources = {
         storage: 50,
-        operations: 80
+        compute: 80
       };
 
       let res;
@@ -775,7 +775,7 @@ describe('meters.hasAvailable()', () => {
       // resources to check against what's available
       const resources = {
         storage: 50,
-        operations: 80
+        compute: 80
       };
 
       let res;
@@ -814,7 +814,7 @@ describe('meters.hasAvailable()', () => {
       // resources to check against what's available
       const resources = {
         storage: 50,
-        operations: 80
+        compute: 80
       };
       const {ZCAP_CLIENTS} = meters._getZcapClients();
       const zcapClient = ZCAP_CLIENTS.get('edv');
@@ -910,9 +910,9 @@ describe('meters.reportEligibleSample()', () => {
       await meters.upsert(
         {id: `${meterService}/${data.meter.id}`, serviceType: 'webkms'});
 
-      const operations = 10;
+      const compute = 10;
       await meters.use(
-        {id: `${meterService}/${data.meter.id}`, operations});
+        {id: `${meterService}/${data.meter.id}`, compute});
 
       const {signal} = REPORTER_ABORT_CONTROLLER;
 
@@ -943,8 +943,8 @@ describe('meters.reportEligibleSample()', () => {
     const meterId = `${meterService}/${data.meter.id}`;
     await meters.upsert({id: meterId, serviceType: 'webkms'});
 
-    const operations = 10;
-    await meters.use({id: meterId, operations});
+    const compute = 10;
+    await meters.use({id: meterId, compute});
 
     const {signal} = REPORTER_ABORT_CONTROLLER;
     // Set signal.aborted to true
@@ -980,8 +980,8 @@ describe('meters.reportEligibleSample()', () => {
     const meterId = `${meterService}/${data.meter.id}`;
     await meters.upsert({id: meterId, serviceType: 'webkms'});
 
-    const operations = 10;
-    await meters.use({id: meterId, operations});
+    const compute = 10;
+    await meters.use({id: meterId, compute});
 
     const {signal} = REPORTER_ABORT_CONTROLLER;
     // reset aggregrators
