@@ -334,8 +334,9 @@ describe('meters.hasAvailable()', () => {
     usage.compute.should.equal(0);
     usage.storage.should.equal(0);
     usage.available.should.be.an('object');
-    usage.available.should.have.keys(['storage', 'compute']);
+    usage.available.should.have.keys(['storage', 'compute', 'operations']);
     usage.available.compute.should.equal(180);
+    usage.available.operations.should.equal(usage.available.compute);
     usage.available.storage.should.equal(150);
     should.exist(res.hasAvailable);
     res.hasAvailable.should.be.a('boolean');
@@ -421,7 +422,7 @@ describe('meters.hasAvailable()', () => {
     usage.compute.should.equal(20);
     usage.storage.should.equal(10);
     usage.available.should.be.an('object');
-    usage.available.should.have.keys(['storage', 'compute']);
+    usage.available.should.have.keys(['storage', 'compute', 'operations']);
     usage.available.compute.should.equal(160);
     usage.available.storage.should.equal(140);
     should.exist(res.hasAvailable);
@@ -469,6 +470,7 @@ describe('meters.hasAvailable()', () => {
       compute: 80,
       storage: 50
     };
+    let legacyDenied;
     let res;
     let err;
     try {
@@ -476,6 +478,11 @@ describe('meters.hasAvailable()', () => {
         id: meterId,
         serviceType: 'webkms',
         resources
+      });
+      legacyDenied = await meters.hasAvailable({
+        id: meterId,
+        serviceType: 'webkms',
+        resources: {operations: 181}
       });
     } catch(e) {
       err = e;
@@ -503,12 +510,14 @@ describe('meters.hasAvailable()', () => {
     usage.compute.should.equal(0);
     usage.storage.should.equal(0);
     usage.available.should.be.an('object');
-    usage.available.should.have.keys(['storage', 'compute']);
+    usage.available.should.have.keys(['storage', 'compute', 'operations']);
     usage.available.compute.should.equal(180);
     usage.available.storage.should.equal(150);
     should.exist(res.hasAvailable);
     res.hasAvailable.should.be.a('boolean');
     res.hasAvailable.should.equal(true);
+    should.exist(legacyDenied);
+    legacyDenied.hasAvailable.should.equal(false);
   });
   it('checks usage and backfills controller and limits', async () => {
     const {id: controller, keys} = getAppIdentity();
@@ -584,7 +593,7 @@ describe('meters.hasAvailable()', () => {
       usage.compute.should.equal(0);
       usage.storage.should.equal(0);
       usage.available.should.be.an('object');
-      usage.available.should.have.keys(['storage', 'compute']);
+      usage.available.should.have.keys(['storage', 'compute', 'operations']);
       usage.available.compute.should.equal(180);
       usage.available.storage.should.equal(150);
       should.exist(res.hasAvailable);
@@ -632,7 +641,7 @@ describe('meters.hasAvailable()', () => {
         usage.compute.should.equal(0);
         usage.storage.should.equal(0);
         usage.available.should.be.an('object');
-        usage.available.should.have.keys(['storage', 'compute']);
+        usage.available.should.have.keys(['storage', 'compute', 'operations']);
         usage.available.compute.should.equal(180);
         usage.available.storage.should.equal(150);
         should.exist(res.hasAvailable);

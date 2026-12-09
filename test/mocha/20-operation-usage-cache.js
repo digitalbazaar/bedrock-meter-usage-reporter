@@ -18,7 +18,8 @@ describe('OperationUsageCache', () => {
     const op1 = 200;
     const op2 = 400;
 
-    operationUsageCache.use({id: id1, compute: op1});
+    operationUsageCache.use({id: id1, operations: op1});
+    operationUsageCache.use({id: id1, compute: 0, operations: op2});
     operationUsageCache.use({id: id2, compute: op2});
 
     operationUsageCache.usageMap.size.should.equal(2);
