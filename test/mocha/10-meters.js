@@ -469,7 +469,6 @@ describe('meters.hasAvailable()', () => {
       operations: 80,
       storage: 50
     };
-    let denied;
     let res;
     let err;
     try {
@@ -477,11 +476,6 @@ describe('meters.hasAvailable()', () => {
         id: meterId,
         serviceType: 'webkms',
         resources
-      });
-      denied = await meters.hasAvailable({
-        id: meterId,
-        serviceType: 'webkms',
-        resources: {storage: 141}
       });
     } catch(e) {
       err = e;
@@ -515,8 +509,6 @@ describe('meters.hasAvailable()', () => {
     should.exist(res.hasAvailable);
     res.hasAvailable.should.be.a('boolean');
     res.hasAvailable.should.equal(true);
-    should.exist(denied);
-    denied.hasAvailable.should.equal(false);
   });
   it('checks usage and backfills controller and limits', async () => {
     const {id: controller, keys} = getAppIdentity();
@@ -651,6 +643,73 @@ describe('meters.hasAvailable()', () => {
       stub.restore();
     }
   });
+  it('uses local usage and limits until the remote limits are updated',
+    async () => {
+      const {id: controller, keys} = getAppIdentity();
+      const invocationSigner = keys.capabilityInvocationKey.signer();
+
+      const meter = {
+        controller,
+        product: {
+          // mock ID for webkms service product
+          id: 'urn:uuid:80a82316-e8c2-11eb-9570-10bf48838a41'
+        }
+      };
+      const {data} = await createMeter({meter, invocationSigner});
+      const id = `${meterService}/${data.meter.id}`;
+      const serviceType = 'webkms';
+      await meters.upsert({
+        id, controller, serviceType, limits: {operations: 180, storage: 150}
+      });
+      const collection = database.collections['meter-usage-reporter-meter'];
+      await collection.updateOne({'meter.id': id}, {
+        $set: {'meta.created': Date.now() - 6 * 60 * 1000}
+      });
+
+      const {ZCAP_CLIENTS} = meters._getZcapClients();
+      const zcapClient = ZCAP_CLIENTS.get(serviceType);
+      let resolveRead;
+      const pendingRead = new Promise(resolve => {
+        resolveRead = resolve;
+      });
+      const stub = sinon.stub(zcapClient, 'read').returns(pendingRead);
+
+      let allowed;
+      let denied;
+      let refreshed;
+      let err;
+      try {
+        allowed = await meters.hasAvailable({
+          id, serviceType, resources: {storage: 141}
+        });
+        denied = await meters.hasAvailable({
+          id, serviceType, resources: {storage: 151}
+        });
+        resolveRead({
+          data: {
+            controller,
+            limits: {operations: 180, storage: 160},
+            usage: {operations: 0, storage: 10},
+            serviceId: zcapClient.id
+          }
+        });
+        await delay(250);
+        refreshed = await meters.hasAvailable({
+          id, serviceType, resources: {storage: 151}
+        });
+      } catch(e) {
+        err = e;
+      } finally {
+        stub.restore();
+      }
+      should.not.exist(err);
+      should.exist(allowed);
+      allowed.hasAvailable.should.equal(true);
+      should.exist(denied);
+      denied.hasAvailable.should.equal(false);
+      should.exist(refreshed);
+      refreshed.hasAvailable.should.equal(true);
+    });
   it('should throw error on unexpected service type for new meter',
     async () => {
       const {id: controller, keys} = getAppIdentity();
