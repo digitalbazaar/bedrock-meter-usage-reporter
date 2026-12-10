@@ -1,5 +1,23 @@
 # bedrock-meter-usage-reporter ChangeLog
 
+## 10.4.0 - 2026-12-dd
+
+### Added
+- Send signed, sequenced usage reports to meter services that return current
+  storage and compute usage.
+
+### Changed
+- Use local usage for limit checks on established meters and refresh their
+  limits in the background.
+- Preserve all supplied limits, including attenuations. Omitting `limits`
+  keeps an existing meter's limits and gives a new meter unlimited compute
+  and storage.
+- Use `compute` for usage and resource checks. Accept deprecated `operations`
+  inputs to `meters.use()` and `meters.hasAvailable()`, and accept
+  `limits.operations` when `limits.compute` is omitted.
+- Continue returning `meter.usage.available.operations` from
+  `meters.hasAvailable()`.
+
 ## 10.3.6 - 2026-11-30
 
 ### Fixed
