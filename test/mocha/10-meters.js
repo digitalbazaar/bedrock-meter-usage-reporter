@@ -73,7 +73,7 @@ describe('meters.upsert()', () => {
     registered.limits.storage.should.equal(-1);
 
     const limits = {
-      compute: 180,
+      operations: 180,
       storage: 150,
       attenuations: {webkms: {kmsModules: ['test-kms']}}
     };
@@ -86,7 +86,7 @@ describe('meters.upsert()', () => {
     kmsModules.length.should.equal(1);
     kmsModules[0].should.equal('test-kms');
 
-    const updatedLimits = {compute: 180, storage: 150};
+    const updatedLimits = {compute: 0, operations: 180, storage: 150};
     let res;
     let err;
     try {
@@ -104,7 +104,7 @@ describe('meters.upsert()', () => {
 
     const {meter: updated} = await meters.get({id});
     updated.limits.should.have.keys(['compute', 'storage']);
-    updated.limits.compute.should.equal(180);
+    updated.limits.compute.should.equal(0);
     updated.limits.storage.should.equal(150);
   });
   it('should throw error if "AGGREGATORS" does not contain given "serviceType"',
@@ -278,7 +278,7 @@ describe('meters.hasAvailable()', () => {
           controller: data.meter.controller,
           disabled: false,
           limits: {
-            compute: 180,
+            operations: 180,
             storage: 150,
             attenuations: {webkms: {kmsModules: ['test-kms']}}
           },
