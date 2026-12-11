@@ -969,6 +969,35 @@ describe('meters.reportEligibleSample()', () => {
       should.exist(result);
       result.eligibleCount.should.equal(1);
     });
+  it('should ignore legacy operations when compute is missing', async () => {
+    const {id: controller} = getAppIdentity();
+    const id = `${meterService}/legacy`;
+    const serviceType = 'webkms';
+    await meters.upsert({id, controller, serviceType});
+    const collection = database.collections['meter-usage-reporter-meter'];
+    await collection.updateOne({'meter.id': id}, {
+      $set: {'meter.unreported': {operations: 1}, 'meta.touched': true}
+    });
+
+    const {ZCAP_CLIENTS} = meters._getZcapClients();
+    const client = ZCAP_CLIENTS.get(serviceType);
+    const read = sinon.stub(client, 'read').resolves({
+      data: {
+        controller, serviceId: client.id, sequence: 0,
+        usage: {compute: 0, storage: 0}
+      }
+    });
+    const write = sinon.stub(client, 'write').resolves({status: 204});
+    try {
+      await meters.reportEligibleSample();
+      write.firstCall.args[0].json.meter.usage.compute.should.equal(0);
+      const {meter} = await meters.get({id});
+      meter.unreported.compute.should.equal(0);
+    } finally {
+      read.restore();
+      write.restore();
+    }
+  });
   it('should not report if signal is aborted', async () => {
     const {id: controller, keys} = getAppIdentity();
     const invocationSigner = keys.capabilityInvocationKey.signer();
