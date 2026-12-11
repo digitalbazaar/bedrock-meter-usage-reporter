@@ -1,6 +1,6 @@
 # bedrock-meter-usage-reporter ChangeLog
 
-## 10.4.0 - 2026-12-dd
+## 10.4.0 - 2026-12-11
 
 ### Added
 - Send signed, sequenced usage reports to meter services that return current
