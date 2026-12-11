@@ -719,6 +719,39 @@ describe('meters.hasAvailable()', () => {
       should.exist(refreshed);
       refreshed.hasAvailable.should.equal(true);
     });
+  it('preserves legacy unlimited meter compatibility before refresh',
+    async () => {
+      const {id: controller} = getAppIdentity();
+      const id = `${meterService}/legacy-unlimited`;
+      const serviceType = 'webkms';
+      const collection = database.collections['meter-usage-reporter-meter'];
+      await collection.insertOne({
+        meter: {
+          id, controller, serviceType, disabled: false,
+          limits: {operations: -1, storage: -1},
+          usage: {operations: 0, storage: 0}
+        },
+        meta: {created: Date.now() - 6 * 60 * 1000}
+      });
+
+      const {ZCAP_CLIENTS} = meters._getZcapClients();
+      const zcapClient = ZCAP_CLIENTS.get(serviceType);
+      let resolveRead;
+      const pendingRead = new Promise(resolve => {
+        resolveRead = resolve;
+      });
+      const stub = sinon.stub(zcapClient, 'read').returns(pendingRead);
+      try {
+        const {hasAvailable} = await meters.hasAvailable({
+          id, serviceType, resources: {storage: 1}
+        });
+        hasAvailable.should.equal(
+          true, 'legacy unlimited meters must allow usage before refresh');
+      } finally {
+        resolveRead({data: {controller, serviceId: zcapClient.id}});
+        stub.restore();
+      }
+    });
   it('should throw error on unexpected service type for new meter',
     async () => {
       const {id: controller, keys} = getAppIdentity();
