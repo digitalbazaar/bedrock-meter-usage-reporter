@@ -1,5 +1,11 @@
 # bedrock-meter-usage-reporter ChangeLog
 
+## 10.4.1 - 2026-12-dd
+
+### Fixed
+- Default missing `unreported.compute` to zero when reporting usage.
+  Pending `operations` from older versions are not included in the report.
+
 ## 10.4.0 - 2026-12-11
 
 ### Added
