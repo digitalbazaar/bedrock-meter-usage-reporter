@@ -969,6 +969,46 @@ describe('meters.reportEligibleSample()', () => {
       should.exist(result);
       result.eligibleCount.should.equal(1);
     });
+  it('should keep cumulative compute across reports', async () => {
+    const {id: controller, keys} = getAppIdentity();
+    const invocationSigner = keys.capabilityInvocationKey.signer();
+
+    const meter = {
+      controller,
+      product: {
+        // mock ID for webkms service product
+        id: 'urn:uuid:80a82316-e8c2-11eb-9570-10bf48838a41'
+      },
+      limits: {compute: 10, storage: 20}
+    };
+    const {data} = await createMeter({meter, invocationSigner});
+    const id = `${meterService}/${data.meter.id}`;
+    const serviceType = 'webkms';
+    await meters.upsert({id, serviceType});
+
+    await meters.use({id, compute: 6, storage: 1});
+    await meters._flushUseCache();
+    await meters.reportEligibleSample();
+    const {meter: first} = await meters.get({id});
+    first.usage.compute.should.equal(6);
+    first.usage.storage.should.equal(0);
+
+    // make the meter eligible for a second report without waiting
+    const collection = database.collections['meter-usage-reporter-meter'];
+    await collection.updateOne({'meter.id': id}, {$set: {'meta.reported': 0}});
+
+    await meters.use({id, compute: 4});
+    await meters._flushUseCache();
+    await meters.reportEligibleSample();
+
+    const {meter: reported} = await meters.get({id});
+    reported.unreported.compute.should.equal(0);
+    reported.usage.compute.should.equal(10);
+    const {hasAvailable} = await meters.hasAvailable({
+      id, serviceType, resources: {compute: 1}, useCache: false
+    });
+    hasAvailable.should.equal(false);
+  });
   it('should ignore legacy operations when compute is missing', async () => {
     const {id: controller} = getAppIdentity();
     const id = `${meterService}/legacy`;
