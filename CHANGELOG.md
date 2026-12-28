@@ -1,5 +1,10 @@
 # bedrock-meter-usage-reporter ChangeLog
 
+## 10.4.2 - 2026-12-dd
+
+### Fixed
+- Preserve cumulative compute usage in the local meter record across reports.
+
 ## 10.4.1 - 2026-12-11
 
 ### Fixed
